@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ШАХМАТЫ-X и БОЛЛЕ</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+  body { background: #1e1c1a; color: #f0f0f0; font-family: Arial, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-height: 100vh; overflow-x: hidden; }
+  #app { width: 100%; max-width: 480px; padding: 10px; display: flex; flex-direction: column; align-items: center; }
+  h1 { font-size: 26px; margin: 18px 0 14px; text-align: center; letter-spacing: 1px; }
+  .menu-btn { width: 90%; padding: 15px; margin: 7px 0; border: 2px solid #d5d5d5; border-radius: 14px; color: #fff; font-size: 20px; font-weight: bold; text-align: center; cursor: pointer; }
+  .menu-btn:active { transform: scale(0.97); }
+  .stats-box { margin-top: 14px; font-size: 14px; color: #bedcbe; text-align: center; line-height: 1.5; }
+  canvas { width: 100%; max-width: 440px; aspect-ratio: 1 / 1; border-radius: 8px; display: block; touch-action: manipulation; }
+  .status-bar { width: 100%; max-width: 440px; background: #2b2926; padding: 8px 10px; border-radius: 8px; margin: 8px 0; font-size: 14px; text-align: center; min-height: 36px; display: flex; align-items: center; justify-content: center; }
+  .controls { width: 100%; max-width: 440px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .ctrl-btn { background: #484848; border: 1px solid #888; border-radius: 8px; color: #fff; padding: 10px 4px; font-size: 13px; font-weight: bold; text-align: center; cursor: pointer; }
+  .ctrl-btn:active { background: #666; }
+  .hidden { display: none !important; }
+  /* Модальное окно выбора карточек в ШАХМАТАХ-X */
+  #x-modal { position: fixed; inset: 0; background: rgba(10,10,15,0.88); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+  .x-cards-row { display: flex; gap: 12px; width: 100%; max-width: 440px; }
+  .x-card { flex: 1; background: #2d3241; border: 2px solid #96aad2; border-radius: 12px; padding: 12px; cursor: pointer; }
+  .x-card.rare { background: #4b3719; border-color: #ffcd32; }
+  /* Экран БОЛЛЕ */
+  #bolle-screen { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 8px; }
+  .bolle-top { display: flex; gap: 10px; align-items: center; background: #2a181e; padding: 8px; border-radius: 10px; border: 2px solid #b43241; }
+  .bolle-avatar { width: 84px; height: 108px; object-fit: cover; border-radius: 8px; border: 2px solid #e0485a; background: #4a1520; flex-shrink: 0; }
+  .bars { flex: 1; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+  .bar-bg { width: 100%; height: 18px; background: #1a1014; border-radius: 6px; overflow: hidden; position: relative; }
+  .bar-fill-b { height: 100%; background: #dc2d41; transition: width 0.25s; }
+  .bar-fill-p { height: 100%; background: #46b4f0; transition: width 0.25s; }
+  .bar-txt { position: absolute; inset: 0; display: flex; align-items: center; padding-left: 8px; font-weight: bold; font-size: 12px; }
+  .bolle-say { background: #321c24; border: 1px solid #963c4b; border-radius: 8px; padding: 8px; font-size: 13px; min-height: 48px; }
+  .glasses-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .glass-btn { background: #3d2d37; border: 2px solid #b8a4b0; border-radius: 10px; padding: 10px 4px; text-align: center; cursor: pointer; }
+  .glass-btn.water { background: #24689c; border-color: #6ec4ff; }
+  .glass-btn.alc { background: #9c2430; border-color: #ff6e7c; }
+  .glass-btn.used { opacity: 0.25; pointer-events: none; }
+  .hand-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .b-card { background: #2d3746; border: 2px solid #8caad2; border-radius: 8px; padding: 7px; font-size: 12px; cursor: pointer; }
+  .b-card.r1 { background: #55411e; border-color: #ffd23c; }
+  .b-card.r2 { background: #5a2355; border-color: #ff6ee6; }
+  .b-card.sel { border-color: #64ff78; box-shadow: 0 0 8px #64ff78; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="menu-screen" style="width:100%;display:flex;flex-direction:column;align-items:center;">
+    <h1>ВЫБЕРИ ИГРУ</h1>
+    <div class="menu-btn" style="background:#4b7d4b" onclick="startMode('CHESS')">ШАХМАТЫ</div>
+    <div class="menu-btn" style="background:#914ba5" onclick="startMode('CHESS_X')">ШАХМАТЫ-X</div>
+    <div class="menu-btn" style="background:#875f3c" onclick="startMode('CHECKERS')">ШАШКИ</div>
+    <div class="menu-btn" style="background:#aa2d37" onclick="startMode('BOLLE')">БОЛЛЕ (БАР)</div>
+    <div class="menu-btn" id="btn-style" style="background:#415573;font-size:17px" onclick="toggleStyle()">ФИГУРЫ: АНИМЕ</div>
+    <div class="stats-box" id="menu-stats"></div>
+  </div>
+
+  <div id="game-screen" class="hidden" style="width:100%;display:flex;flex-direction:column;align-items:center;">
+    <canvas id="board" width="640" height="640"></canvas>
+    <div class="status-bar" id="status-text">Твой ход</div>
+    <div class="controls">
+      <div class="ctrl-btn" onclick="goMenu()">В меню</div>
+      <div class="ctrl-btn" onclick="undoMove()">Отменить</div>
+      <div class="ctrl-btn" onclick="resetGame()">Заново</div>
+      <div class="ctrl-btn" id="btn-diff" onclick="cycleDiff()">Новичок</div>
+    </div>
+  </div>
+
+  <div id="bolle-screen" class="hidden">
+    <div class="bolle-top">
+      <img src="anime/bolle.png" onerror="this.src='anime/bolle.jpg'" class="bolle-avatar" alt="Болле">
+      <div class="bars">
+        <div class="bar-bg"><div class="bar-fill-b" id="bar-b" style="width:0%"></div><div class="bar-txt" id="txt-b">Болле: 0 / 100</div></div>
+        <div class="bar-bg"><div class="bar-fill-p" id="bar-p" style="width:0%"></div><div class="bar-txt" id="txt-p">Ты: 0 / 100</div></div>
+        <div class="bolle-say" id="bolle-say">Сыграем, смертный?</div>
+      </div>
+    </div>
+    <div id="bolle-hint" style="text-align:center;color:#ffdc5a;font-size:13px;font-weight:bold;">Реши задачу: Мат в 1 ход (Белые)!</div>
+    <canvas id="mini-board" width="480" height="480" style="max-width:290px;margin:0 auto;"></canvas>
+    <div class="glasses-row" id="glasses-row"></div>
+    <div class="hand-row" id="bolle-hand"></div>
+    <div class="controls" style="grid-template-columns:repeat(2,1fr);margin-top:4px;">
+      <div class="ctrl-btn" onclick="goMenu()">В меню</div>
+      <div class="ctrl-btn" onclick="initBolle()">Заново</div>
+    </div>
+  </div>
+</div>
+
+<div id="x-modal" class="hidden">
+  <h2 style="color:#ffeb82;margin-bottom:14px;">ВЫБЕРИ УЛУЧШЕНИЕ</h2>
+  <div class="x-cards-row" id="x-cards-row"></div>
+</div>
+<script>
+// Компактный встроенный движок шахмат (без интернета)
+const PIECE_NAMES = { P:'П', N:'К', B:'С', R:'Л', Q:'Ф', K:'Кр', p:'П', n:'К', b:'С', r:'Л', q:'Ф', k:'Кр' };
+const CLASSIC_ICONS = { P:'♟', N:'♞', B:'♝', R:'♜', Q:'♛', K:'♚', p:'♟', n:'♞', b:'♝', r:'♜', q:'♛', k:'♚' };
+const PIECE_VALS = { p:100, n:320, b:330, r:500, q:900, k:20000 };
+const DIFFS = [
+  { name: 'Новичок', depth: 1, blunder: 0.45 },
+  { name: 'Любитель', depth: 2, blunder: 0.15 },
+  { name: 'Боец', depth: 3, blunder: 0.0 }
+];
+
+let stats = JSON.parse(localStorage.getItem('anime_chess_stats') || '{"wins":0,"losses":0,"draws":0,"streak":0,"anime":true}');
+function saveStats() {
+  localStorage.setItem('anime_chess_stats', JSON.stringify(stats));
+  document.getElementById('menu-stats').innerText = `Побед: ${stats.wins} | Поражений: ${stats.losses} | Ничьих: ${stats.draws}\nСерия побед: ${stats.streak}`;
+  document.getElementById('btn-style').innerText = `ФИГУРЫ: ${stats.anime ? 'АНИМЕ' : 'ОБЫЧНЫЕ'}`;
+}
+
+const IMAGES = {};
+function preloadImages() {
+  const map = { P:'wP', N:'wN', B:'wB', R:'wR', Q:'wQ', K:'wK', p:'bP', n:'bN', b:'bB', r:'bR', q:'bQ', k:'bK', c1:'cW', c2:'cWK', 'c-1':'cB', 'c-2':'cBK' };
+  Object.entries(map).forEach(([key, fname]) => {
+    const img = new Image();
+    img.src = `anime/${fname}.png`;
+    img.onload = () => { IMAGES[key] = img; renderAll(); };
+    img.onerror = () => {
+      const img2 = new Image();
+      img2.src = `anime/${fname}.jpg`;
+      img2.onload = () => { IMAGES[key] = img2; renderAll(); };
+    };
+  });
+}
+function getAvatar(sym) {
+  if (IMAGES[sym]) return IMAGES[sym];
+  if (sym === sym.toLowerCase() && IMAGES[sym.toUpperCase()]) return IMAGES[sym.toUpperCase()];
+  return null;
+}
+
+// Звуки через WebAudio API (работает без внешних файлов)
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playBeep(freq, dur) {
+  try {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + dur);
+  } catch(e) {}
+}
+
+// Шахматная логика на 8x8 массиве
+function parseFEN(fen) {
+  const b = Array.from({length:8}, () => Array(8).fill(null));
+  const rows = fen.split(' ')[0].split('/');
+  for (let r = 0; r < 8; r++) {
+    let c = 0;
+    for (const ch of rows[r]) {
+      if (/\d/.test(ch)) c += parseInt(ch);
+      else { b[r][c] = ch; c++; }
+    }
+  }
+  return b;
+}
+const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w';
+const isWhite = p => p && p === p.toUpperCase();
+const isBlack = p => p && p === p.toLowerCase();
+const sameColor = (a, b) => a && b && (isWhite(a) === isWhite(b));
+
+function genRawMoves(b, whiteTurn, xState = null) {
+  const moves = [];
+  const inBounds = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const p = b[r][c];
+      if (!p || isWhite(p) !== whiteTurn) continue;
+      const key = `${r},${c}`;
+      if (xState && xState.frozen[key]) continue;
+      const pt = p.toLowerCase();
+
+      if (pt === 'p') {
+        const dir = whiteTurn ? -1 : 1;
+        const startR = whiteTurn ? 6 : 1;
+        if (inBounds(r + dir, c) && !b[r + dir][c]) {
+          moves.push({fr:r, fc:c, tr:r+dir, tc:c});
+          if (r === startR && !b[r + 2*dir][c]) moves.push({fr:r, fc:c, tr:r+2*dir, tc:c});
+        }
+        for (const dc of [-1, 1]) {
+          if (inBounds(r + dir, c + dc) && b[r + dir][c + dc] && !sameColor(p, b[r + dir][c + dc])) {
+            moves.push({fr:r, fc:c, tr:r+dir, tc:c+dc});
+          }
+        }
+        // Карта 7: Пешки-берсерки (ходят и бьют назад)
+        if (xState && xState.berserk.has(key)) {
+          const bdir = -dir;
+          if (inBounds(r + bdir, c) && !b[r + bdir][c]) moves.push({fr:r, fc:c, tr:r+bdir, tc:c});
+          for (const dc of [-1, 1]) {
+            if (inBounds(r + bdir, c + dc) && b[r + bdir][c + dc] && !sameColor(p, b[r + bdir][c + dc])) {
+              moves.push({fr:r, fc:c, tr:r+bdir, tc:c+dc});
+            }
+          }
+        }
+      } else if (pt === 'n') {
+        for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
+          const nr = r+dr, nc = c+dc;
+          if (inBounds(nr, nc) && !sameColor(p, b[nr][nc])) moves.push({fr:r, fc:c, tr:nr, tc:nc});
+        }
+      } else if (pt === 'k') {
+        const maxStep = (xState && xState.kingAura[whiteTurn ? 'w' : 'b']) ? 2 : 1;
+        for (let dr = -maxStep; dr <= maxStep; dr++) {
+          for (let dc = -maxStep; dc <= maxStep; dc++) {
+            if (!dr && !dc) continue;
+            const nr = r+dr, nc = c+dc;
+            if (inBounds(nr, nc) && !sameColor(p, b[nr][nc])) moves.push({fr:r, fc:c, tr:nr, tc:nc});
+          }
+        }
+      } else {
+        const dirs = pt === 'b' ? [[-1,-1],[-1,1],[1,-1],[1,1]] : pt === 'r' ? [[-1,0],[1,0],[0,-1],[0,1]] : [[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]];
+        const canJumpOwn = (pt === 'b' && xState && xState.acrobat.has(key));
+        for (const [dr, dc] of dirs) {
+          let nr = r + dr, nc = c + dc;
+          while (inBounds(nr, nc)) {
+            if (!b[nr][nc]) {
+              moves.push({fr:r, fc:c, tr:nr, tc:nc});
+            } else if (sameColor(p, b[nr][nc])) {
+              if (!canJumpOwn) break;
+            } else {
+              moves.push({fr:r, fc:c, tr:nr, tc:nc});
+              break;
+            }
+            nr += dr; nc += dc;
+          }
+        }
+      }
+    }
+  }
+  return moves;
+}
+function cloneBoard(b) { return b.map(row => [...row]); }
+function applyChessMove(b, m) {
+  const nb = cloneBoard(b);
+  let p = nb[m.fr][m.fc];
+  nb[m.fr][m.fc] = null;
+  if (p === 'P' && m.tr === 0) p = 'Q';
+  if (p === 'p' && m.tr === 7) p = 'q';
+  nb[m.tr][m.tc] = p;
+  return nb;
+}
+function findKing(b, white) {
+  const k = white ? 'K' : 'k';
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (b[r][c] === k) return {r, c};
+  return null;
+}
+function isKingInCheck(b, white) {
+  const kp = findKing(b, white);
+  if (!kp) return true;
+  const enemyMoves = genRawMoves(b, !white, null);
+  return enemyMoves.some(m => m.tr === kp.r && m.tc === kp.c);
+}
+function getLegalChessMoves(b, white, xState = null) {
+  const raw = genRawMoves(b, white, xState);
+  return raw.filter(m => {
+    // В ШАХМАТАХ-X можно забрать зевнутого короля напрямую
+    if (xState && b[m.tr][m.tc] === (white ? 'k' : 'K')) return true;
+    const nb = applyChessMove(b, m);
+    return !isKingInCheck(nb, white);
+  });
+}
+function evalChessBoard(b) {
+  let s = 0;
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const p = b[r][c];
+      if (!p) continue;
+      const v = PIECE_VALS[p.toLowerCase()] || 0;
+      s += isWhite(p) ? v : -v;
+    }
+  }
+  return s;
+}
+function minimaxChess(b, depth, alpha, beta, maxing, xState = null) {
+  const moves = getLegalChessMoves(b, maxing, xState);
+  if (depth === 0 || !moves.length) {
+    if (!moves.length) return { score: isKingInCheck(b, maxing) ? (maxing ? -9999 : 9999) : 0, move: null };
+    return { score: evalChessBoard(b), move: null };
+  }
+  moves.sort(() => Math.random() - 0.5);
+  let best = moves[0];
+  if (maxing) {
+    let maxEv = -99999;
+    for (const m of moves) {
+      const ev = minimaxChess(applyChessMove(b, m), depth - 1, alpha, beta, false, xState).score;
+      if (ev > maxEv) { maxEv = ev; best = m; }
+      alpha = Math.max(alpha, ev);
+      if (beta <= alpha) break;
+    }
+    return { score: maxEv, move: best };
+  } else {
+    let minEv = 99999;
+    for (const m of moves) {
+      const ev = minimaxChess(applyChessMove(b, m), depth - 1, alpha, beta, true, xState).score;
+      if (ev < minEv) { minEv = ev; best = m; }
+      beta = Math.min(beta, ev);
+      if (beta <= alpha) break;
+    }
+    return { score: minEv, move: best };
+  }
+}
+
+// 8 карт для ШАХМАТОВ-X
+const X_CARDS = [
+  { id:1, name:'Призыв пешки', desc:'Ставит пешку на пустую клетку вашей половины.', rare:false, w:3 },
+  { id:2, name:'Воскрешение', desc:'Возвращает последнюю съеденную вашу фигуру.', rare:false, w:3 },
+  { id:3, name:'Мина-ловушка', desc:'Ставит скрытую мину. Взрывает любого, кто наступит!', rare:true, w:1 },
+  { id:4, name:'Заморозка', desc:'Замораживает вражескую фигуру на 2 хода.', rare:false, w:3 },
+  { id:5, name:'Невидимость', desc:'Скрывает вашу фигуру от врага на 2 хода.', rare:false, w:3 },
+  { id:6, name:'Аура короля', desc:'Король ходит на 2 клетки в любую сторону.', rare:true, w:1 },
+  { id:7, name:'Пешки-берсерки', desc:'2 ваши пешки могут ходить и бить назад.', rare:false, w:3 },
+  { id:8, name:'Слон-акробат', desc:'Один ваш слон ходит по диагонали сквозь свои фигуры.', rare:false, w:3 }
+];
+
+// Движок русских шашек
+function initCheckersGrid() {
+  const g = Array.from({length:8}, () => Array(8).fill(0));
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    if ((r + c) % 2 === 1) { if (r < 3) g[r][c] = -1; else if (r > 4) g[r][c] = 1; }
+  }
+  return g;
+}
+function getChkJumps(g, r, c, p) {
+  const res = [], isK = Math.abs(p) === 2;
+  for (const [dr, dc] of [[-1,-1],[-1,1],[1,-1],[1,1]]) {
+    if (!isK) {
+      const mr = r+dr, mc = c+dc, jr = r+2*dr, jc = c+2*dc;
+      if (jr>=0 && jr<8 && jc>=0 && jc<8 && g[mr][mc]*p < 0 && g[jr][jc] === 0) {
+        const ng = cloneBoard(g); ng[r][c] = 0; ng[mr][mc] = 0;
+        const np = (p===1 && jr===0) ? 2 : (p===-1 && jr===7) ? -2 : p;
+        ng[jr][jc] = np;
+        const sub = getChkJumps(ng, jr, jc, np);
+        if (sub.length) sub.forEach(s => res.push({ path: [[r,c], ...s.path], cap: true }));
+        else res.push({ path: [[r,c], [jr,jc]], cap: true });
+      }
+    } else {
+      let step = 1, ep = null;
+      while (true) {
+        const nr = r+dr*step, nc = c+dc*step;
+        if (nr<0 || nr>=8 || nc<0 || nc>=8) break;
+        const v = g[nr][nc];
+        if (v === 0) {
+          if (ep) {
+            const ng = cloneBoard(g); ng[r][c] = 0; ng[ep[0]][ep[1]] = 0; ng[nr][nc] = p;
+            const sub = getChkJumps(ng, nr, nc, p);
+            if (sub.length) sub.forEach(s => res.push({ path: [[r,c], ...s.path], cap: true }));
+            else res.push({ path: [[r,c], [nr,nc]], cap: true });
+          }
+        } else if (v*p < 0 && !ep) ep = [nr, nc];
+        else break;
+        step++;
+      }
+    }
+  }
+  return res;
+}
+function getChkMoves(g, turn) {
+  let caps = [], quiets = [];
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const p = g[r][c];
+    if (p * turn > 0) {
+      const j = getChkJumps(g, r, c, p);
+      if (j.length) caps.push(...j);
+      else if (!caps.length) {
+        if (Math.abs(p) === 1) {
+          const dr = p === 1 ? -1 : 1;
+          for (const dc of [-1, 1]) {
+            const nr = r+dr, nc = c+dc;
+            if (nr>=0 && nr<8 && nc>=0 && nc<8 && g[nr][nc] === 0) quiets.push({ path: [[r,c],[nr,nc]], cap: false });
+          }
+        } else {
+          for (const [dr, dc] of [[-1,-1],[-1,1],[1,-1],[1,1]]) {
+            let s = 1;
+            while (true) {
+              const nr = r+dr*s, nc = c+dc*s;
+              if (nr>=0 && nr<8 && nc>=0 && nc<8 && g[nr][nc] === 0) { quiets.push({ path: [[r,c],[nr,nc]], cap: false }); s++; }
+              else break;
+            }
+          }
+        }
+      }
+    }
+  }
+  return caps.length ? caps : quiets;
+}
+function applyChkMove(g, m) {
+  const ng = cloneBoard(g), path = m.path;
+  let p = ng[path[0][0]][path[0][1]]; ng[path[0][0]][path[0][1]] = 0;
+  for (let i = 0; i < path.length - 1; i++) {
+    const [r1,c1] = path[i], [r2,c2] = path[i+1];
+    const dr = r2 > r1 ? 1 : -1, dc = c2 > c1 ? 1 : -1;
+    let cr = r1+dr, cc = c1+dc;
+    while (cr !== r2 || cc !== c2) { ng[cr][cc] = 0; cr += dr; cc += dc; }
+    if ((p===1 && r2===0) || (p===-1 && r2===7)) p = p===1 ? 2 : -2;
+  }
+  ng[path[path.length-1][0]][path[path.length-1][1]] = p;
+  return ng;
+}
+// Режим БОЛЛЕ: 20 карточек и 12 проверенных задач на мат в 1 ход
+const BOLLE_CARDS = [
+  { id:1, name:'Крепость x2', desc:'Умножает очки рюмки в 2 раза.', r:0, w:5, target:true },
+  { id:2, name:'Поиск воды', desc:'Показывает, в какой рюмке вода.', r:1, w:2, target:false },
+  { id:3, name:'Лупа', desc:'Показывает, что налито в рюмке.', r:0, w:5, target:true },
+  { id:4, name:'Подарок Болле', desc:'Отдаёт выбранную рюмку Болле!', r:1, w:2, target:true },
+  { id:5, name:'Крепость x4', desc:'Умножает очки рюмки в 4 раза!', r:2, w:1, target:true },
+  { id:6, name:'Алхимия', desc:'Меняет воду на спирт и наоборот.', r:1, w:2, target:true },
+  { id:7, name:'Сброс рюмки', desc:'Выкидывает рюмку со стола.', r:0, w:5, target:true },
+  { id:8, name:'Печать тишины', desc:'Снижает крепость спирта на 2 раунда.', r:1, w:2, target:false },
+  { id:9, name:'Алкометр', desc:'Показывает точные очки в рюмке.', r:0, w:5, target:true },
+  { id:10, name:'Разбавить', desc:'Уменьшает силу рюмки на 4 очка.', r:0, w:5, target:true },
+  { id:11, name:'Подогреть', desc:'Увеличивает силу рюмки на 4 очка.', r:0, w:5, target:true },
+  { id:12, name:'Перемешать', desc:'Перемешивает рюмки заново.', r:0, w:5, target:false },
+  { id:13, name:'Закуска', desc:'Снимает 5 очков вашего опьянения.', r:0, w:5, target:false },
+  { id:14, name:'Двойной глоток', desc:'Болле пьёт 2 рюмки подряд!', r:1, w:2, target:false },
+  { id:15, name:'Иммунитет', desc:'Щит на 1 глоток от спирта.', r:1, w:2, target:false },
+  { id:16, name:'Отражение', desc:'Спирт с вашего глотка летит в Болле.', r:1, w:2, target:false },
+  { id:17, name:'Копирка', desc:'Повторяет последнюю вашу карту.', r:1, w:2, target:false },
+  { id:18, name:'Свежий лёд', desc:'Остужает спирт в рюмке до 1 очка.', r:1, w:2, target:true },
+  { id:19, name:'Вылить всё', desc:'Меняет все рюмки на новые.', r:2, w:1, target:false },
+  { id:20, name:'Королевский тост', desc:'Сливает все рюмки в Болле залпом!', r:2, w:1, target:false }
+];
+
+const BOLLE_PUZZLES = [
+  '6k1/5ppp/8/8/8/8/5PPP/R5K1',
+  '5rk1/5ppp/8/8/8/8/1Q3PPP/6K1',
+  'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR',
+  '6k1/pp4pp/8/8/8/2B5/PP4PP/4R1K1',
+  'r4rk1/ppp2ppp/8/8/8/5Q2/PPP2PPP/4R1K1',
+  '6k1/5p1p/5P2/8/8/8/6PP/3R2K1',
+  '2r3k1/5ppp/8/8/8/8/5PPP/2R3K1',
+  '6k1/6P1/7K/8/8/8/8/8',
+  '4r1k1/5ppp/8/8/8/1B6/5PPP/4R1K1',
+  '3qk2r/4pp2/8/8/8/8/4PP2/3QK2R',
+  'r1b1kb1r/pppp1ppp/5q2/4n3/3KP3/2N5/PPP2PPP/R1BQ1BNR',
+  '6k1/5ppp/8/8/8/5Q2/5PPP/6K1'
+];
+
+let mode = 'MENU', diffIdx = 0, aiBusy = false, gameEnded = false;
+let cBoard = parseFEN(START_FEN), cHistory = [], selSq = null, legalSq = [], lastMove = null;
+let xState = null;
+let chkGrid = initCheckersGrid(), chkHist = [], chkSel = null, chkLegal = [], chkLast = null;
+let bolle = null;
+
+function weightedPick(arr) {
+  const sum = arr.reduce((a, b) => a + b.w, 0);
+  let r = Math.random() * sum;
+  for (const item of arr) { r -= item.w; if (r <= 0) return JSON.parse(JSON.stringify(item)); }
+  return JSON.parse(JSON.stringify(arr[0]));
+}
+
+function initBolle() {
+  gameEnded = false;
+  bolle = {
+    pDrunk: 0, bDrunk: 0, hand: [weightedPick(BOLLE_CARDS), weightedPick(BOLLE_CARDS), weightedPick(BOLLE_CARDS)],
+    glasses: [], phase: 'PUZZLE', drinksLeft: 1, mustSelf: false, selCard: null, lastCard: null,
+    shield: false, reflect: false, silence: 0, say: 'Сыграем, смертный? Поставь мат в 1 ход или пей две!',
+    pBoard: null, pSel: null
+  };
+  dealBolleRound(true);
+  renderBolle();
+}
+
+function dealBolleRound(first = false) {
+  const minAlc = (bolle.pDrunk < 25 && bolle.bDrunk < 25) ? 3 : 1;
+  const maxAlc = bolle.silence > 0 ? 8 : 12;
+  if (bolle.silence > 0) bolle.silence--;
+  const types = ['alc', 'alc', 'water'].sort(() => Math.random() - 0.5);
+  bolle.glasses = types.map(t => ({
+    type: t, pts: t === 'water' ? Math.floor(Math.random() * 16) : (minAlc + Math.floor(Math.random() * (maxAlc - minAlc + 1))),
+    known: false, ptsKnown: false, active: true
+  }));
+  bolle.phase = 'PUZZLE'; bolle.drinksLeft = 1; bolle.mustSelf = false; bolle.selCard = null;
+  bolle.shield = false; bolle.reflect = false;
+  bolle.pBoard = parseFEN(BOLLE_PUZZLES[Math.floor(Math.random() * BOLLE_PUZZLES.length)]);
+  bolle.pSel = null;
+  if (!first) bolle.say = 'Я перемешала 3 новые рюмки! Поставь мат в 1 ход или пей две.';
+}
+
+function renderBolle() {
+  document.getElementById('bar-b').style.width = bolle.bDrunk + '%';
+  document.getElementById('txt-b').innerText = `Болле: ${bolle.bDrunk} / 100`;
+  document.getElementById('bar-p').style.width = bolle.pDrunk + '%';
+  let pTxt = `Ты: ${bolle.pDrunk} / 100`;
+  if (bolle.shield) pTxt += ' [ЩИТ]';
+  if (bolle.reflect) pTxt += ' [ОТРАЖЕНИЕ]';
+  document.getElementById('txt-p').innerText = pTxt;
+  document.getElementById('bolle-say').innerText = bolle.say;
+
+  const hintEl = document.getElementById('bolle-hint');
+  if (bolle.phase === 'PUZZLE') { hintEl.innerText = 'ЗАДАЧА: Мат в 1 ход (Белые)!'; hintEl.style.color = '#ffdc5a'; }
+  else if (bolle.phase === 'TARGET') { hintEl.innerText = 'Выбери рюмку для применения карты!'; hintEl.style.color = '#64ff78'; }
+  else if (bolle.mustSelf) { hintEl.innerText = `Ошибка! Выбери рюмку для СЕБЯ (осталось: ${bolle.drinksLeft})`; hintEl.style.color = '#ff5a5a'; }
+  else { hintEl.innerText = 'Мат! Выбери 1 рюмку для себя (остальные 2 выпьет Болле)'; hintEl.style.color = '#82f096'; }
+
+  // Рюмки
+  const gRow = document.getElementById('glasses-row');
+  gRow.innerHTML = '';
+  bolle.glasses.forEach((g, i) => {
+    const div = document.createElement('div');
+    div.className = 'glass-btn' + (!g.active ? ' used' : '') + (g.known ? (g.type === 'water' ? ' water' : ' alc') : '');
+    const sub = g.known ? (g.type === 'water' ? 'ВОДА' : 'СПИРТ') : '???';
+    const pts = (g.known || g.ptsKnown) ? `${g.type === 'water' ? '-' : '+'}${g.pts} оч.` : '';
+    div.innerHTML = `<div style="font-size:12px">Рюмка ${i+1}</div><div style="font-size:17px;font-weight:bold;margin:4px 0">${sub}</div><div style="font-size:12px;color:#ffe678">${pts}</div>`;
+    div.onclick = () => onBolleGlassClick(i);
+    gRow.appendChild(div);
+  });
+
+  // Карточки в руке
+  const hRow = document.getElementById('bolle-hand');
+  hRow.innerHTML = '';
+  bolle.hand.forEach((c, i) => {
+    const div = document.createElement('div');
+    div.className = 'b-card' + (c.r === 1 ? ' r1' : c.r === 2 ? ' r2' : '') + (bolle.selCard === i ? ' sel' : '');
+    div.innerHTML = `<div style="font-weight:bold;color:#fff0a0;margin-bottom:3px">${c.name}</div><div>${c.desc}</div>`;
+    div.onclick = () => onBolleCardClick(i);
+    hRow.appendChild(div);
+  });
+
+  // Мини-доска
+  const cv = document.getElementById('mini-board'), ctx = cv.getContext('2d'), sq = 60;
+  const targets = bolle.pSel ? getLegalChessMoves(bolle.pBoard, true).filter(m => m.fr === bolle.pSel.r && m.fc === bolle.pSel.c) : [];
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      ctx.fillStyle = (r + c) % 2 === 0 ? '#eeeed2' : '#769656';
+      if (bolle.pSel && bolle.pSel.r === r && bolle.pSel.c === c) ctx.fillStyle = '#baca44';
+      ctx.fillRect(c * sq, r * sq, sq, sq);
+      if (targets.some(m => m.tr === r && m.tc === c)) {
+        ctx.fillStyle = 'rgba(60,120,40,0.75)';
+        ctx.beginPath(); ctx.arc(c * sq + 30, r * sq + 30, 9, 0, Math.PI * 2); ctx.fill();
+      }
+      const p = bolle.pBoard[r][c];
+      if (p) {
+        ctx.fillStyle = isWhite(p) ? '#f5f5f5' : '#1e1e1e';
+        ctx.beginPath(); ctx.arc(c * sq + 30, r * sq + 30, 23, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#888'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = isWhite(p) ? '#111' : '#fff';
+        ctx.font = 'bold 20px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(PIECE_NAMES[p], c * sq + 30, r * sq + 31);
+      }
+    }
+  }
+}
+
+document.getElementById('mini-board').addEventListener('click', e => {
+  if (!bolle || bolle.phase !== 'PUZZLE') return;
+  const rect = e.target.getBoundingClientRect();
+  const c = Math.floor((e.clientX - rect.left) / (rect.width / 8));
+  const r = Math.floor((e.clientY - rect.top) / (rect.height / 8));
+  const p = bolle.pBoard[r][c];
+  if (!bolle.pSel) {
+    if (isWhite(p)) { bolle.pSel = {r, c}; renderBolle(); }
+  } else {
+    const legal = getLegalChessMoves(bolle.pBoard, true);
+    const mv = legal.find(m => m.fr === bolle.pSel.r && m.fc === bolle.pSel.c && m.tr === r && m.tc === c);
+    if (mv) {
+      bolle.pBoard = applyChessMove(bolle.pBoard, mv);
+      bolle.pSel = null;
+      const isMate = getLegalChessMoves(bolle.pBoard, false).length === 0 && isKingInCheck(bolle.pBoard, false);
+      if (isMate) {
+        if (bolle.hand.length < 4) bolle.hand.push(weightedPick(BOLLE_CARDS));
+        bolle.phase = 'CHOOSE'; bolle.drinksLeft = 1; bolle.mustSelf = false;
+        bolle.say = 'Неплохо! Держи карту и выбирай 1 рюмку (остальные 2 выпью я).';
+        playBeep(320, 0.08);
+      } else {
+        bolle.phase = 'CHOOSE'; bolle.drinksLeft = 2; bolle.mustSelf = true;
+        bolle.say = 'Ха-ха, мимо! За ошибку пьёшь 2 рюмки подряд сам!';
+        playBeep(130, 0.12);
+      }
+    } else {
+      bolle.pSel = isWhite(p) ? {r, c} : null;
+    }
+    renderBolle();
+  }
+});
+
+function drinkBolleGlass(idx, drinker) {
+  const g = bolle.glasses[idx];
+  if (!g || !g.active) return;
+  g.active = false;
+  let msg = '';
+  if (drinker === 'PLAYER') {
+    if (g.type === 'water') {
+      bolle.pDrunk = Math.max(0, bolle.pDrunk - g.pts);
+      if (bolle.hand.length < 4) bolle.hand.push(weightedPick(BOLLE_CARDS));
+      msg = `Вода (-${g.pts} оч.)!`;
+    } else if (bolle.reflect) {
+      bolle.bDrunk = Math.min(100, bolle.bDrunk + g.pts); bolle.reflect = false;
+      msg = `Отражение (+${g.pts} оч. в Болле)!`;
+    } else if (bolle.shield) {
+      bolle.shield = false; msg = `Щит поглотил ${g.pts} оч.!`;
+    } else {
+      bolle.pDrunk = Math.min(100, bolle.pDrunk + g.pts);
+      msg = `Ты выпил спирт (+${g.pts} оч.).`;
+    }
+  } else {
+    if (g.type === 'water') { bolle.bDrunk = Math.max(0, bolle.bDrunk - g.pts); msg = `Болле выпила воду (-${g.pts} оч.)!`; }
+    else { bolle.bDrunk = Math.min(100, bolle.bDrunk + g.pts); msg = `Болле выпила спирт (+${g.pts} оч.)!`; }
+  }
+  if (checkBolleEnd(msg)) return;
+
+  bolle.drinksLeft--;
+  const rem = bolle.glasses.map((x, i) => x.active ? i : -1).filter(i => i !== -1);
+  if (bolle.drinksLeft <= 0 || !rem.length) {
+    if (drinker === 'PLAYER' && rem.length) {
+      rem.sort(() => Math.random() - 0.5);
+      const logs = [];
+      for (const bi of rem) {
+        const bg = bolle.glasses[bi]; bg.active = false;
+        if (bg.type === 'water') { bolle.bDrunk = Math.max(0, bolle.bDrunk - bg.pts); logs.push(`вода -${bg.pts}`); }
+        else { bolle.bDrunk = Math.min(100, bolle.bDrunk + bg.pts); logs.push(`спирт +${bg.pts}`); }
+        if (checkBolleEnd(`${msg} Болле допила (${logs.join(', ')})!`)) return;
+      }
+      dealBolleRound();
+      bolle.say = `${msg} Болле допила (${logs.join(', ')}). Новые 3 рюмки!`;
+    } else {
+      dealBolleRound();
+      bolle.say = `${msg} Новые 3 рюмки!`;
+    }
+  } else {
+    bolle.say = `${msg} Выбери ещё 1 рюмку для себя!`;
+  }
+  renderBolle();
+}
+function checkBolleEnd(prefix) {
+  if (bolle.pDrunk >= 100 || bolle.bDrunk >= 100) {
+    bolle.phase = 'OVER';
+    const won = bolle.bDrunk >= 100;
+    bolle.say = prefix + (won ? ' Я падаю... Ты победил!' : ' Ты вырубился! Я победила!');
+    if (!gameEnded) {
+      stats[won ? 'wins' : 'losses']++; stats.streak = won ? stats.streak + 1 : 0;
+      saveStats(); gameEnded = true;
+    }
+    renderBolle(); return true;
+  }
+  return false;
+}
+
+function onBolleGlassClick(i) {
+  if (!bolle || bolle.phase === 'OVER') return;
+  if (bolle.phase === 'TARGET' && bolle.selCard !== null) {
+    applyBolleCard(bolle.selCard, i); playBeep(260, 0.06);
+  } else if (bolle.phase === 'CHOOSE') {
+    drinkBolleGlass(i, 'PLAYER'); playBeep(160, 0.08);
+  }
+}
+
+function onBolleCardClick(i) {
+  if (!bolle || bolle.phase === 'OVER') return;
+  const c = bolle.hand[i];
+  if (c.target) {
+    bolle.selCard = i; bolle.phase = 'TARGET';
+    bolle.say = `Выбери рюмку для карты «${c.name}»!`;
+    renderBolle();
+  } else {
+    applyBolleCard(i, null); playBeep(260, 0.06);
+  }
+}
+
+function applyBolleCard(hIdx, tIdx) {
+  const card = bolle.hand[hIdx];
+  let cid = card.id;
+  if (cid !== 17) bolle.lastCard = JSON.parse(JSON.stringify(card));
+  else {
+    if (!bolle.lastCard) { bolle.say = 'Ещё нечего копировать!'; renderBolle(); return; }
+    cid = bolle.lastCard.id;
+  }
+  const prevPhase = bolle.mustSelf ? 'CHOOSE' : (bolle.pSel === null && bolle.drinksLeft === 1 && !bolle.glasses.some(g => !g.active) ? 'PUZZLE' : 'CHOOSE');
+
+  if (cid === 1) { bolle.glasses[tIdx].pts *= 2; bolle.say = 'Крепость рюмки x2!'; }
+  else if (cid === 2) { bolle.glasses.forEach(g => { if (g.active && g.type === 'water') g.known = true; }); bolle.say = 'Вода подсвечена!'; }
+  else if (cid === 3) { bolle.glasses[tIdx].known = true; bolle.say = 'Ты заглянул в рюмку!'; }
+  else if (cid === 4) { bolle.hand.splice(hIdx, 1); bolle.selCard = null; bolle.phase = 'CHOOSE'; drinkBolleGlass(tIdx, 'BOLLE'); return; }
+  else if (cid === 5) { bolle.glasses[tIdx].pts *= 4; bolle.say = 'БЕЗУМИЕ! Крепость x4!'; }
+  else if (cid === 6) { const g = bolle.glasses[tIdx]; g.type = g.type === 'water' ? 'alc' : 'water'; g.known = true; bolle.say = 'Алхимия сработала!'; }
+  else if (cid === 7) {
+    bolle.glasses[tIdx].active = false; bolle.say = 'Рюмка выкинута!';
+    if (!bolle.glasses.some(g => g.active)) { bolle.hand.splice(hIdx, 1); bolle.selCard = null; dealBolleRound(); renderBolle(); return; }
+  }
+  else if (cid === 8) { bolle.silence = 2; bolle.say = 'Печать тишины на 2 раунда!'; }
+  else if (cid === 9) { bolle.glasses[tIdx].ptsKnown = true; bolle.say = `Алкометр: ${bolle.glasses[tIdx].pts} оч.!`; }
+  else if (cid === 10) { bolle.glasses[tIdx].pts = Math.max(0, bolle.glasses[tIdx].pts - 4); bolle.say = 'Разбавлено (-4 оч.)!'; }
+  else if (cid === 11) { bolle.glasses[tIdx].pts += 4; bolle.say = 'Подогрето (+4 оч.)!'; }
+  else if (cid === 12) { bolle.glasses.sort(() => Math.random() - 0.5); bolle.glasses.forEach(g => { g.known = false; g.ptsKnown = false; }); bolle.say = 'Рюмки перемешаны!'; }
+  else if (cid === 13) { bolle.pDrunk = Math.max(0, bolle.pDrunk - 5); bolle.say = 'Закуска сняла 5 оч.!'; }
+  else if (cid === 14) {
+    bolle.hand.splice(hIdx, 1); bolle.selCard = null; bolle.phase = 'CHOOSE';
+    const rem = bolle.glasses.map((x, i) => x.active ? i : -1).filter(i => i !== -1);
+    for (const bi of rem.slice(0, 2)) if (bolle.phase !== 'OVER') drinkBolleGlass(bi, 'BOLLE');
+    return;
+  }
+  else if (cid === 15) { bolle.shield = true; bolle.say = 'Иммунитет активен!'; }
+  else if (cid === 16) { bolle.reflect = true; bolle.say = 'Отражение активно!'; }
+  else if (cid === 18) { if (bolle.glasses[tIdx].type === 'alc') bolle.glasses[tIdx].pts = 1; bolle.say = 'Свежий лёд: спирт = 1 оч.!'; }
+  else if (cid === 19) { bolle.hand.splice(hIdx, 1); bolle.selCard = null; dealBolleRound(); bolle.say = 'Все рюмки вылиты! Налиты новые.'; renderBolle(); return; }
+  else if (cid === 20) {
+    let tot = 0; bolle.glasses.forEach(g => { if (g.active) tot += g.type === 'alc' ? g.pts : -g.pts; });
+    bolle.hand.splice(hIdx, 1); bolle.selCard = null;
+    bolle.bDrunk = Math.max(0, Math.min(100, bolle.bDrunk + tot));
+    if (!checkBolleEnd(`Королевский тост (${tot >= 0 ? '+' : ''}${tot} оч.)!`)) { dealBolleRound(); bolle.say = `Королевский тост (${tot >= 0 ? '+' : ''}${tot} оч.)! Новые рюмки!`; renderBolle(); }
+    return;
+  }
+  bolle.hand.splice(hIdx, 1); bolle.selCard = null;
+  bolle.phase = prevPhase;
+  renderBolle();
+}
+function goMenu() {
+  mode = 'MENU';
+  document.getElementById('menu-screen').classList.remove('hidden');
+  document.getElementById('game-screen').classList.add('hidden');
+  document.getElementById('bolle-screen').classList.add('hidden');
+  saveStats();
+}
+function toggleStyle() { stats.anime = !stats.anime; saveStats(); playBeep(240, 0.05); }
+function cycleDiff() { diffIdx = (diffIdx + 1) % DIFFS.length; document.getElementById('btn-diff').innerText = DIFFS[diffIdx].name; }
+
+function startMode(m) {
+  mode = m;
+  document.getElementById('menu-screen').classList.add('hidden');
+  if (m === 'BOLLE') {
+    document.getElementById('bolle-screen').classList.remove('hidden');
+    initBolle();
+  } else {
+    document.getElementById('game-screen').classList.remove('hidden');
+    resetGame();
+  }
+}
+
+function resetGame() {
+  gameEnded = false; aiBusy = false;
+  if (mode === 'CHESS' || mode === 'CHESS_X') {
+    cBoard = parseFEN(START_FEN); cHistory = []; selSq = null; legalSq = []; lastMove = null;
+    xState = { turn: 0, traps: {}, frozen: {}, invisible: {}, kingAura: {w:false, b:false}, berserk: new Set(), acrobat: new Set(), capW: [], capB: [], pendingCard: null };
+    setStatus('Твой ход (Белые)');
+  } else if (mode === 'CHECKERS') {
+    chkGrid = initCheckersGrid(); chkHist = []; chkSel = null; chkLegal = []; chkLast = null;
+    setStatus('Твой ход (Белые шашки)');
+  }
+  renderAll();
+}
+function setStatus(txt) { document.getElementById('status-text').innerText = txt; }
+
+function undoMove() {
+  if (aiBusy) return;
+  if ((mode === 'CHESS' || mode === 'CHESS_X') && cHistory.length >= 2) {
+    cBoard = cHistory.pop(); cBoard = cHistory.pop();
+    selSq = null; legalSq = []; setStatus('Ход отменён'); renderAll();
+  } else if (mode === 'CHECKERS' && chkHist.length >= 2) {
+    chkGrid = chkHist.pop(); chkGrid = chkHist.pop();
+    chkSel = null; chkLegal = []; setStatus('Ход отменён'); renderAll();
+  }
+}
+
+function renderAll() {
+  if (mode === 'MENU' || mode === 'BOLLE') return;
+  const cv = document.getElementById('board'), ctx = cv.getContext('2d'), sq = 80;
+  const isX = (mode === 'CHESS_X');
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      let col = (r + c) % 2 === 0 ? '#eeeed2' : '#769656';
+      if (isX || mode === 'CHESS') {
+        if (lastMove && ((lastMove.fr === r && lastMove.fc === c) || (lastMove.tr === r && lastMove.tc === c))) col = '#f6f669';
+        if (selSq && selSq.r === r && selSq.c === c) col = '#baca44';
+      } else {
+        if (chkLast && chkLast.path.some(pt => pt[0] === r && pt[1] === c)) col = '#f6f669';
+        if (chkSel && chkSel[0] === r && chkSel[1] === c) col = '#baca44';
+      }
+      ctx.fillStyle = col; ctx.fillRect(c * sq, r * sq, sq, sq);
+
+      const cx = c * sq + 40, cy = r * sq + 40, key = `${r},${c}`;
+      if (mode === 'CHESS' || isX) {
+        if (isX && xState.traps[key] === 'w') {
+          ctx.strokeStyle = '#dc3c3c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2); ctx.stroke();
+        }
+        const p = cBoard[r][c];
+        const isTarget = legalSq.some(m => m.tr === r && m.tc === c);
+        const hiddenBlack = isX && xState.invisible[key] && isBlack(p);
+        if (isTarget && (!p || hiddenBlack)) {
+          ctx.fillStyle = 'rgba(70,130,50,0.8)'; ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fill();
+        }
+        if (p && !hiddenBlack) {
+          const whiteP = isWhite(p);
+          ctx.fillStyle = whiteP ? '#ffffff' : '#141414';
+          ctx.beginPath(); ctx.arc(cx, cy, 33, 0, Math.PI * 2); ctx.fill();
+          const av = stats.anime ? getAvatar(p) : null;
+          if (av) {
+            ctx.save();
+            if (isX && xState.invisible[key]) ctx.globalAlpha = 0.45;
+            ctx.beginPath(); ctx.arc(cx, cy, 29, 0, Math.PI * 2); ctx.clip();
+            ctx.drawImage(av, cx - 29, cy - 29, 58, 58);
+            ctx.restore();
+            ctx.fillStyle = whiteP ? '#fff' : '#141414';
+            ctx.beginPath(); ctx.arc(c * sq + 65, r * sq + 15, 10, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = whiteP ? '#141414' : '#ffe146';
+            ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(PIECE_NAMES[p], c * sq + 65, r * sq + 16);
+          } else {
+            ctx.fillStyle = whiteP ? '#141414' : '#f0f0f0';
+            ctx.font = '44px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(CLASSIC_ICONS[p], cx, cy + 2);
+          }
+          if (isTarget && !whiteP) { ctx.strokeStyle = '#dc3c3c'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.stroke(); }
+          if (isX && xState.frozen[key]) { ctx.strokeStyle = '#5ac8ff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.stroke(); }
+          if (isX && (xState.berserk.has(key) || xState.acrobat.has(key))) { ctx.fillStyle = '#ffa500'; ctx.beginPath(); ctx.arc(c * sq + 15, r * sq + 15, 6, 0, Math.PI * 2); ctx.fill(); }
+        }
+      } else {
+        if (chkLegal.some(m => m.path[m.path.length - 1][0] === r && m.path[m.path.length - 1][1] === c)) {
+          ctx.fillStyle = 'rgba(70,130,50,0.8)'; ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fill();
+        }
+        const v = chkGrid[r][c];
+        if (v !== 0) {
+          ctx.fillStyle = v > 0 ? '#f5f5f5' : '#222222';
+          ctx.beginPath(); ctx.arc(cx, cy, 33, 0, Math.PI * 2); ctx.fill();
+          const av = stats.anime ? IMAGES['c' + v] : null;
+          if (av) {
+            ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, 29, 0, Math.PI * 2); ctx.clip();
+            ctx.drawImage(av, cx - 29, cy - 29, 58, 58); ctx.restore();
+          } else if (Math.abs(v) === 2) {
+            ctx.fillStyle = '#d7a51e'; ctx.font = 'bold 34px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('♛', cx, cy + 2);
+          }
+        }
+      }
+    }
+  }
+}
+document.getElementById('board').addEventListener('click', e => {
+  if (aiBusy || gameEnded) return;
+  const rect = e.target.getBoundingClientRect();
+  const c = Math.floor((e.clientX - rect.left) / (rect.width / 8));
+  const r = Math.floor((e.clientY - rect.top) / (rect.height / 8));
+  const key = `${r},${c}`;
+
+  if (mode === 'CHESS' || mode === 'CHESS_X') {
+    const isX = (mode === 'CHESS_X');
+    if (isX && xState.pendingCard) {
+      const cid = xState.pendingCard, p = cBoard[r][c];
+      if ((cid === 3 && !p) || (cid === 4 && isBlack(p) && p !== 'k') || (cid === 5 && isWhite(p) && p !== 'K')) {
+        if (cid === 3) xState.traps[key] = 'w';
+        if (cid === 4) xState.frozen[key] = 2;
+        if (cid === 5) xState.invisible[key] = 2;
+        xState.pendingCard = null; setStatus('Способность применена!'); renderAll();
+      }
+      return;
+    }
+    const moves = getLegalChessMoves(cBoard, true, isX ? xState : null);
+    if (!selSq) {
+      if (isWhite(cBoard[r][c])) { selSq = {r, c}; legalSq = moves.filter(m => m.fr === r && m.fc === c); renderAll(); }
+    } else {
+      const mv = moves.find(m => m.fr === selSq.r && m.fc === selSq.c && m.tr === r && m.tc === c);
+      if (mv) {
+        cHistory.push(cloneBoard(cBoard));
+        const cap = cBoard[r][c];
+        if (cap && isX) (isBlack(cap) ? xState.capW : xState.capB).push(cap);
+        cBoard = applyChessMove(cBoard, mv);
+        if (isX) {
+          const fk = `${mv.fr},${mv.fc}`;
+          if (xState.berserk.has(fk)) { xState.berserk.delete(fk); xState.berserk.add(key); }
+          if (xState.acrobat.has(fk)) { xState.acrobat.delete(fk); xState.acrobat.add(key); }
+          if (xState.invisible[fk]) { xState.invisible[key] = xState.invisible[fk]; delete xState.invisible[fk]; }
+          if (xState.traps[key]) { delete xState.traps[key]; cBoard[r][c] = null; playBeep(120, 0.12); }
+          else playBeep(cap ? 150 : 240, 0.05);
+          xState.turn++;
+        } else playBeep(cap ? 150 : 240, 0.05);
+        lastMove = mv; selSq = null; legalSq = []; renderAll();
+        if (checkChessEnd()) return;
+        aiBusy = true; setStatus('Бот думает...');
+        setTimeout(() => botChessTurn(isX), 250);
+      } else {
+        selSq = isWhite(cBoard[r][c]) ? {r, c} : null;
+        legalSq = selSq ? moves.filter(m => m.fr === r && m.fc === c) : [];
+        renderAll();
+      }
+    }
+  } else if (mode === 'CHECKERS') {
+    const allM = getChkMoves(chkGrid, 1);
+    const chosen = chkLegal.find(m => m.path[m.path.length - 1][0] === r && m.path[m.path.length - 1][1] === c);
+    if (chosen) {
+      chkHist.push(cloneBoard(chkGrid));
+      chkGrid = applyChkMove(chkGrid, chosen);
+      playBeep(chosen.cap ? 150 : 240, 0.05);
+      chkLast = chosen; chkSel = null; chkLegal = []; renderAll();
+      if (!getChkMoves(chkGrid, -1).length) { finishGame(true, 'Ты победил в шашки!'); return; }
+      aiBusy = true; setStatus('Бот думает...');
+      setTimeout(() => {
+        const bmList = getChkMoves(chkGrid, -1);
+        const bm = bmList[Math.floor(Math.random() * bmList.length)];
+        chkGrid = applyChkMove(chkGrid, bm);
+        playBeep(bm.cap ? 150 : 240, 0.05);
+        chkLast = bm; aiBusy = false; renderAll();
+        if (!getChkMoves(chkGrid, 1).length) finishGame(false, 'Победил бот!');
+        else setStatus('Твой ход (Белые шашки)');
+      }, 250);
+    } else if (chkGrid[r][c] > 0) {
+      chkSel = [r, c]; chkLegal = allM.filter(m => m.path[0][0] === r && m.path[0][1] === c); renderAll();
+    } else { chkSel = null; chkLegal = []; renderAll(); }
+  }
+});
+
+function botChessTurn(isX) {
+  const cfg = DIFFS[diffIdx];
+  const moves = getLegalChessMoves(cBoard, false, isX ? xState : null);
+  if (moves.length) {
+    const bm = Math.random() < cfg.blunder ? moves[Math.floor(Math.random() * moves.length)] : minimaxChess(cBoard, cfg.depth, -99999, 99999, false, isX ? xState : null).move;
+    const cap = cBoard[bm.tr][bm.tc];
+    cBoard = applyChessMove(cBoard, bm);
+    const tk = `${bm.tr},${bm.tc}`;
+    if (isX && xState.traps[tk]) { delete xState.traps[tk]; cBoard[bm.tr][bm.tc] = null; playBeep(120, 0.12); }
+    else playBeep(cap ? 150 : 240, 0.05);
+    lastMove = bm;
+  }
+  aiBusy = false; renderAll();
+  if (checkChessEnd()) return;
+  if (isX) {
+    for (const d of [xState.frozen, xState.invisible]) Object.keys(d).forEach(k => { d[k]--; if (d[k] <= 0) delete d[k]; });
+    if (xState.turn > 0 && xState.turn % 3 === 0) showXCards();
+    else setStatus(`Круг ${xState.turn} | Твой ход`);
+  } else setStatus('Твой ход (Белые)');
+}
+
+function showXCards() {
+  xState.kingAura = {w:false, b:false};
+  const c1 = weightedPick(X_CARDS);
+  const c2 = weightedPick(X_CARDS.filter(x => x.id !== c1.id));
+  const row = document.getElementById('x-cards-row'); row.innerHTML = '';
+  [c1, c2].forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'x-card' + (c.rare ? ' rare' : '');
+    div.innerHTML = `<div style="color:${c.rare?'#ffd23c':'#aabede'};font-size:11px;margin-bottom:4px">${c.rare?'[РЕДКАЯ]':'[ОБЫЧНАЯ]'}</div><div style="font-weight:bold;font-size:16px;margin-bottom:6px">${c.name}</div><div style="font-size:13px;color:#ddd">${c.desc}</div>`;
+    div.onclick = () => {
+      document.getElementById('x-modal').classList.add('hidden');
+      if ([3,4,5].includes(c.id)) { xState.pendingCard = c.id; setStatus(`Кликни на доску: ${c.name}`); }
+      else {
+        if (c.id === 1) {
+          const emp = []; for (let r=4;r<8;r++) for (let col=0;col<8;col++) if (!cBoard[r][col]) emp.push([r,col]);
+          if (emp.length) { const [rr,cc] = emp[Math.floor(Math.random()*emp.length)]; cBoard[rr][cc] = 'P'; }
+        } else if (c.id === 2 && xState.capW.length) {
+          const p = xState.capW.pop(), emp = []; for (let r=4;r<8;r++) for (let col=0;col<8;col++) if (!cBoard[r][col]) emp.push([r,col]);
+          if (emp.length) { const [rr,cc] = emp[Math.floor(Math.random()*emp.length)]; cBoard[rr][cc] = p; }
+        } else if (c.id === 6) xState.kingAura.w = true;
+        else if (c.id === 7) {
+          const ps = []; for (let r=0;r<8;r++) for (let col=0;col<8;col++) if (cBoard[r][col]==='P') ps.push(`${r},${col}`);
+          ps.sort(()=>Math.random()-0.5).slice(0,2).forEach(k => xState.berserk.add(k));
+        } else if (c.id === 8) {
+          const bs = []; for (let r=0;r<8;r++) for (let col=0;col<8;col++) if (cBoard[r][col]==='B') bs.push(`${r},${col}`);
+          if (bs.length) xState.acrobat.add(bs[Math.floor(Math.random()*bs.length)]);
+        }
+        renderAll(); setStatus(`Активировано: ${c.name}`);
+      }
+    };
+    row.appendChild(div);
+  });
+  document.getElementById('x-modal').classList.remove('hidden');
+}
+
+function checkChessEnd() {
+  const wk = findKing(cBoard, true), bk = findKing(cBoard, false);
+  if (!wk || !bk) { finishGame(!bk, !bk ? 'ПОБЕДА! Король повержен!' : 'ПОРАЖЕНИЕ!'); return true; }
+  const wMoves = getLegalChessMoves(cBoard, true, mode === 'CHESS_X' ? xState : null);
+  const bMoves = getLegalChessMoves(cBoard, false, mode === 'CHESS_X' ? xState : null);
+  if (!bMoves.length) { finishGame(true, isKingInCheck(cBoard, false) ? 'МАТ! Ты победил!' : 'НИЧЬЯ (Пат)!'); return true; }
+  if (!wMoves.length) { finishGame(false, isKingInCheck(cBoard, true) ? 'МАТ! Победил бот!' : 'НИЧЬЯ (Пат)!'); return true; }
+  return false;
+}
+
+function finishGame(won, msg) {
+  setStatus(msg);
+  if (!gameEnded) {
+    if (msg.includes('НИЧЬЯ')) stats.draws++;
+    else { stats[won ? 'wins' : 'losses']++; stats.streak = won ? stats.streak + 1 : 0; }
+    saveStats(); gameEnded = true;
+  }
+}
+
+saveStats();
+preloadImages();
+</script>
+</body>
+</html>
